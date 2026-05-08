@@ -28,7 +28,7 @@ from livekit.agents.types import (
 )
 from livekit.agents.utils import is_given
 from livekit.agents.voice.generation import remove_instructions
-from openai.types import realtime
+from openai.types import ReasoningEffort, realtime
 from openai.types.beta.realtime.session import (
     InputAudioNoiseReduction,
     InputAudioTranscription,
@@ -225,6 +225,7 @@ class _RealtimeOptions:
     max_response_output_tokens: int | Literal["inf"] | None
     tracing: Tracing | None
     truncation: RealtimeTruncation | None
+    reasoning_effort: ReasoningEffort | None
     api_key: str | None
     base_url: str
     is_azure: bool
@@ -282,6 +283,7 @@ class RealtimeModel(llm.RealtimeModel):
         speed: NotGivenOr[float] = NOT_GIVEN,
         tracing: NotGivenOr[Tracing | None] = NOT_GIVEN,
         truncation: NotGivenOr[RealtimeTruncation | None] = NOT_GIVEN,
+        reasoning_effort: NotGivenOr[ReasoningEffort] = NOT_GIVEN,
         api_key: str | None = None,
         base_url: NotGivenOr[str] = NOT_GIVEN,
         http_session: aiohttp.ClientSession | None = None,
@@ -314,6 +316,7 @@ class RealtimeModel(llm.RealtimeModel):
         speed: NotGivenOr[float] = NOT_GIVEN,
         tracing: NotGivenOr[Tracing | None] = NOT_GIVEN,
         truncation: NotGivenOr[RealtimeTruncation | None] = NOT_GIVEN,
+        reasoning_effort: NotGivenOr[ReasoningEffort] = NOT_GIVEN,
         http_session: aiohttp.ClientSession | None = None,
         max_session_duration: NotGivenOr[float | None] = NOT_GIVEN,
         conn_options: APIConnectOptions = DEFAULT_API_CONNECT_OPTIONS,
@@ -340,6 +343,7 @@ class RealtimeModel(llm.RealtimeModel):
         speed: NotGivenOr[float] = NOT_GIVEN,
         tracing: NotGivenOr[Tracing | None] = NOT_GIVEN,
         truncation: NotGivenOr[RealtimeTruncation | None] = NOT_GIVEN,
+        reasoning_effort: NotGivenOr[ReasoningEffort] = NOT_GIVEN,
         api_key: str | None = None,
         http_session: aiohttp.ClientSession | None = None,
         azure_deployment: str | None = None,
@@ -364,6 +368,7 @@ class RealtimeModel(llm.RealtimeModel):
             speed (float | NotGiven): Audio playback speed multiplier.
             tracing (Tracing | None | NotGiven): Tracing configuration for OpenAI Realtime.
             truncation (RealtimeTruncation | None | NotGiven): Truncation configuration for OpenAI Realtime.
+            reasoning_effort (ReasoningEffort | NotGiven): Reasoning effort for reasoning-capable Realtime models (e.g. ``gpt-realtime-2``). One of ``"none"``, ``"minimal"``, ``"low"``, ``"medium"``, ``"high"``, ``"xhigh"``. Ignored by models that don't support reasoning.
             api_key (str | None): OpenAI API key. If None and not using Azure, read from OPENAI_API_KEY.
             http_session (aiohttp.ClientSession | None): Optional shared HTTP session.
             azure_deployment (str | None): Azure deployment name. Presence of any Azure-specific option enables Azure mode.
@@ -469,6 +474,7 @@ class RealtimeModel(llm.RealtimeModel):
             speed=speed if is_given(speed) else 1.0,
             tracing=tracing if is_given(tracing) else None,
             truncation=truncation if is_given(truncation) else None,
+            reasoning_effort=reasoning_effort if is_given(reasoning_effort) else None,
             max_session_duration=max_session_duration
             if is_given(max_session_duration)
             else DEFAULT_MAX_SESSION_DURATION,
@@ -1185,6 +1191,10 @@ class RealtimeSession(
             session.instructions = self._instructions
         if opts.truncation is not None:
             session.truncation = opts.truncation
+        if opts.reasoning_effort is not None:
+            # `reasoning` is not yet exposed on the SDK's session model, but the API
+            # accepts it for reasoning-capable Realtime models like gpt-realtime-2.
+            session.reasoning = {"effort": opts.reasoning_effort}  # type: ignore[attr-defined]
 
         return self._wrap_session_update(
             event_id=utils.shortuuid("session_update_"), session=session
