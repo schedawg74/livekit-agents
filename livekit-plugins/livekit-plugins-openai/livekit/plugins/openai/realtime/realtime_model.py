@@ -1192,9 +1192,7 @@ class RealtimeSession(
         if opts.truncation is not None:
             session.truncation = opts.truncation
         if opts.reasoning_effort is not None:
-            # `reasoning` is not yet exposed on the SDK's session model, but the API
-            # accepts it for reasoning-capable Realtime models like gpt-realtime-2.
-            session.reasoning = {"effort": opts.reasoning_effort}  # type: ignore[attr-defined]
+            session.reasoning = {"effort": opts.reasoning_effort}
 
         return self._wrap_session_update(
             event_id=utils.shortuuid("session_update_"), session=session
